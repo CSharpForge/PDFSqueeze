@@ -49,7 +49,7 @@ Shrink many PDFs at once
 Drag and drop files or whole folders, subfolders included
 Three levels: Best quality, Balanced and Smallest
 Shows the size before and after, and the total space saved
-Text stays sharp and searchable
+Selectable text stays sharp and searchable
 Never changes your originals or replaces existing files
 Checks every new copy before saving it
 Cancel at any time and keep the files that are done
@@ -61,11 +61,11 @@ Works offline, with no ads, accounts or tracking
 One per box. Customers don't see these.
 
 ```text
-compress pdf
-pdf compressor
-reduce pdf size
 shrink pdf
 offline pdf
+reduce PDF size
+compress PDF file
+PDF compressor
 ```
 
 ## Privacy policy URL

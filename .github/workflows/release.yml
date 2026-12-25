@@ -1,11 +1,11 @@
 name: Release
 
 # Every push to main that changes the app is released by itself: the tests and the build have to
-# pass, then the next version number is taken (0.1.0 -> 0.1.1) and published on GitHub. When the
+# pass, then the next version number is taken (1.0.0 -> 1.0.1) and published on GitHub. When the
 # Store is set up, it also leaves a draft submission in Partner Center. Changes to documents or
 # workflows alone release nothing.
 #
-# For a bigger step (0.2.0 or 1.0.0), run it by hand: Actions > Release > Run workflow.
+# For a bigger step (1.1.0 or 2.0.0), run it by hand: Actions > Release > Run workflow.
 
 on:
   push:
@@ -59,7 +59,7 @@ jobs:
             minor) next="$major.$((minor + 1)).0" ;;
             *) next="$major.$minor.$((patch + 1))" ;;
           esac
-          if [ -z "$last" ]; then next="0.1.0"; fi # the first release
+          if [ -z "$last" ]; then next="1.0.0"; fi # the first release: the Store takes no 0.x
           echo "version=$next" >> "$GITHUB_OUTPUT"
           echo "Releasing $next (last release: ${last:-none})" >> "$GITHUB_STEP_SUMMARY"
 

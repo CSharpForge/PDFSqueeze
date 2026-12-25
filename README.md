@@ -62,6 +62,9 @@ version number and published on the [Releases](../../releases) page. If somethin
 For a bigger step, run the **Release** workflow from the Actions tab and pick `minor` or `major`. When the
 Store is set up, each release also leaves a draft submission in Partner Center.
 
+If Windows says `VCRUNTIME140.dll` is missing, install Microsoft's
+[Visual C++ Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe). The Store version brings its own.
+
 ## Microsoft Store
 
 `.github/workflows/store.yml` packages the app as an MSIX. The Store signs it. It does nothing until

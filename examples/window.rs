@@ -1,13 +1,15 @@
 //! Uses the real window the way a person would, checks what happens, and saves pictures of it:
 //! `cargo run --example window -- <folder with PDFs> <folder for pictures>`
 //!
-//! The smaller copies end up next to the PDFs, so give it a folder made for this, with at least
-//! three PDFs that can be shrunk.
+//! A folder that doesn't exist yet is filled with sample PDFs. The smaller copies end up next to
+//! the PDFs, so give it a folder made for this, with at least three PDFs that can be shrunk.
 
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use jpeg_encoder::{ColorType, Encoder};
+use lopdf::{Dictionary, Document, Object, Stream, dictionary};
 use pdfsqueeze::app::App;
 use pdfsqueeze::ui::State;
 use slint::platform::{Key, PointerEventButton, WindowEvent as Input};
@@ -20,6 +22,9 @@ fn main() -> anyhow::Result<()> {
     let input = std::path::absolute(args.next().expect("a folder with PDFs"))?;
     let pictures = PathBuf::from(args.next().expect("a folder for pictures"));
     std::fs::create_dir_all(&pictures)?;
+    if !input.exists() {
+        make_samples(&input)?;
+    }
 
     let app = App::new()?;
     app.window.show()?;
@@ -28,7 +33,7 @@ fn main() -> anyhow::Result<()> {
     let timer = slint::Timer::default();
     let user = app.clone();
     timer.start(slint::TimerMode::Repeated, Duration::from_millis(15), move || {
-        assert!(since.elapsed() < Duration::from_secs(40), "step {step} never finished");
+        assert!(since.elapsed() < Duration::from_secs(120), "step {step} never finished");
         if use_window(&user, step, since, &input, &pictures) {
             step += 1;
             since = Instant::now();
@@ -63,10 +68,14 @@ fn use_window(app: &Rc<App>, step: usize, since: Instant, input: &Path, pictures
                 return false;
             }
             assert!(!window.get_drop_hover());
+            if since.elapsed() < Duration::from_millis(500) {
+                return false; // the button is still fading in
+            }
             save("3-files.png");
             // The same folder again adds nothing.
             let before = window.get_rows().row_count();
-            app.add(input.join("scan-4-pages.pdf"));
+            let first = window.get_rows().row_data(0).expect("a file").name;
+            app.add(input.join(first.as_str()));
             assert_eq!(window.get_rows().row_count(), before);
         }
         4 => {
@@ -112,6 +121,8 @@ fn use_window(app: &Rc<App>, step: usize, since: Instant, input: &Path, pictures
             }
             assert_eq!(count(State::Waiting) + count(State::Working), 0);
             assert_eq!(copies(input), count(State::Done));
+            let expected = format!("{} shrunk", count(State::Done));
+            assert!(window.get_status().starts_with(&expected), "{}", window.get_status());
             println!("{}", window.get_status());
         }
         // Buttons fade between states, so give them a moment before the last pictures.
@@ -130,6 +141,57 @@ fn use_window(app: &Rc<App>, step: usize, since: Instant, input: &Path, pictures
         _ => {}
     }
     true
+}
+
+/// PDFs with a grainy picture on every page, like scans and photos.
+fn make_samples(folder: &Path) -> anyhow::Result<()> {
+    std::fs::create_dir_all(folder)?;
+    let samples = [
+        ("Apartment lease", 3, 2000, 88, 5),
+        ("Holiday photo book", 4, 2200, 92, 4),
+        ("Insurance claim", 2, 1900, 90, 5),
+        ("Kitchen renovation quotes", 3, 1800, 85, 4),
+        ("Recipe collection", 3, 2100, 90, 5),
+        ("Tax receipts 2025", 4, 2000, 82, 4),
+    ];
+    let mut seed = 7u32;
+    for (name, pages, width, quality, grain) in samples {
+        let height = width * 11 / 8;
+        let mut doc = Document::with_version("1.4");
+        let tree = doc.new_object_id();
+        let mut kids: Vec<Object> = vec![];
+        for page in 0..pages {
+            let pixels: Vec<u8> = (0..width * height)
+                .map(|i| {
+                    seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    let shade = (i % width + i / width * (page + 1)) * 200 / (width + height * (page + 1));
+                    shade as u8 + (seed >> (32 - grain)) as u8
+                })
+                .collect();
+            let mut jpeg = vec![];
+            Encoder::new(&mut jpeg, quality).encode(&pixels, width as u16, height as u16, ColorType::Luma)?;
+            let picture = doc.add_object(Stream::new(
+                dictionary! {
+                    "Type" => "XObject", "Subtype" => "Image", "Width" => width as i64, "Height" => height as i64,
+                    "ColorSpace" => "DeviceGray", "BitsPerComponent" => 8, "Filter" => "DCTDecode",
+                },
+                jpeg,
+            ));
+            let content = Stream::new(Dictionary::new(), b"q 576 0 0 792 0 0 cm /I Do Q".to_vec());
+            let content = doc.add_object(content);
+            let page = doc.add_object(dictionary! {
+                "Type" => "Page", "Parent" => tree, "Contents" => content,
+                "MediaBox" => vec![0.into(), 0.into(), 576.into(), 792.into()],
+                "Resources" => dictionary! { "XObject" => dictionary! { "I" => picture } },
+            });
+            kids.push(page.into());
+        }
+        doc.set_object(tree, dictionary! { "Type" => "Pages", "Kids" => kids, "Count" => pages as i64 });
+        let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => tree });
+        doc.trailer.set("Root", catalog);
+        doc.save(folder.join(format!("{name}.pdf")))?;
+    }
+    Ok(())
 }
 
 fn copies(folder: &Path) -> usize {

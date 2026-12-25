@@ -30,7 +30,7 @@ pub struct App {
     totals: Cell<Totals>,
 }
 
-/// What the current run did so far.
+/// What happened to the files in the list so far. Carrying on after a cancel keeps counting.
 #[derive(Clone, Copy, Default)]
 struct Totals {
     finished: usize,
@@ -174,6 +174,7 @@ impl App {
             return;
         }
         if self.next_waiting().is_none() {
+            self.totals.set(Totals::default());
             for index in 0..self.rows.row_count() {
                 self.update(index, |row| {
                     row.state = State::Waiting;
@@ -183,7 +184,6 @@ impl App {
             }
         }
         self.cancel.store(false, Ordering::Relaxed);
-        self.totals.set(Totals::default());
         self.window.set_cancelling(false);
         self.window.set_running(true);
         self.shrink_next();
@@ -200,6 +200,7 @@ impl App {
         if !self.window.get_running() {
             self.rows.set_vec(vec![]);
             self.files.borrow_mut().clear();
+            self.totals.set(Totals::default());
             self.refresh();
         }
     }

@@ -1,4 +1,4 @@
-CSharpForge PDF Shrinker is built with these open-source libraries. Thank you to everyone who works on them.
+CSharpForge PDF Compressor is built with these open-source libraries. Thank you to everyone who works on them.
 The user interface is made with Slint (https://slint.dev), under its royalty-free license.
 
 These don't include a licence text of their own; the licence is the one named here:

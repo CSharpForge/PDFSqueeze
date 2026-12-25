@@ -1,11 +1,11 @@
-# Store listing draft: CSharpForge PDF Shrinker
+# Store listing draft: CSharpForge PDF Compressor
 
 Draft for Partner Center, English (United States). Nothing here has been submitted. Each box is one field, ready to paste.
 
 ## Product name
 
 ```text
-CSharpForge PDF Shrinker
+CSharpForge PDF Compressor
 ```
 
 Suggested category: Utilities & tools
@@ -115,7 +115,7 @@ In `store/screenshots`, taken from the real app on Windows by the CI workflow. C
 ## First submission, step by step
 
 1. Merge the pull request, download the release and try it on a Windows PC.
-2. In [Partner Center](https://aka.ms/submitwindowsapp), choose **New product** > **MSIX or PWA app** and reserve **CSharpForge PDF Shrinker**.
+2. In [Partner Center](https://aka.ms/submitwindowsapp), choose **New product** > **MSIX or PWA app** and reserve **CSharpForge PDF Compressor**.
    An unused reservation ends after three months.
 3. Copy the values under **Product identity** to the `STORE_*` repository variables (see the README).
 4. Run the **Publish to Microsoft Store** workflow with the released version, and download the package it keeps.

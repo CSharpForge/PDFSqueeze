@@ -40,7 +40,7 @@ for package in sorted((packages[i] for i in used), key=lambda p: (p["name"], p["
         texts.setdefault(text, []).append(label)
 
 line = "=" * 80
-out = ["CSharpForge PDF Shrinker is built with these open-source libraries. Thank you to everyone who works on them.",
+out = ["CSharpForge PDF Compressor is built with these open-source libraries. Thank you to everyone who works on them.",
        "The user interface is made with Slint (https://slint.dev), under its royalty-free license.", ""]
 if missing:
     out += ["These don't include a licence text of their own; the licence is the one named here:", ""]

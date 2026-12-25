@@ -1,0 +1,138 @@
+name: Publish to Microsoft Store
+
+# Builds an MSIX package and sends it to the Microsoft Store as a new submission.
+#
+# - release.yml calls it for every new version: 1.2.3 is packaged as 1.2.3.0 and left as a
+#   draft submission, alongside the GitHub release.
+# - Running it by hand (Actions > Publish to Microsoft Store > Run workflow) lets you
+#   pick the version and, by default, leaves the submission as a draft in Partner
+#   Center so you can check it there before sending it.
+#
+# It does nothing until the STORE_IDENTITY_NAME repository variable is set. With the
+# identity variables set but no STORE_PRODUCT_ID, it only builds the MSIX package and
+# keeps it as a run artifact (useful for an app's first, manual Store submission).
+# One-time setup is in the "Microsoft Store" section of the README.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      commit:
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish, e.g. 1.2.3 (must be higher than the version in the Store)'
+        required: true
+      commit:
+        description: 'Send for certification now (unticked: leave it as a draft in Partner Center)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Only one Store submission per app at a time.
+concurrency:
+  group: microsoft-store
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: vars.STORE_IDENTITY_NAME != ''
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Update Rust
+        run: rustup update stable
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Work out the package version
+        id: version
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $raw = $env:INPUT_VERSION
+          $v = $raw.Trim().TrimStart('v', 'V')
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "'$raw' is not a version like 1.2.3" }
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "msix=$v.0" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Package version: $v.0"
+
+      - name: Build (release, x64)
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          (Get-Content Cargo.toml -Raw) -replace '(?m)^version = ".*"', "version = `"$env:VERSION`"" | Set-Content Cargo.toml
+          cargo build --release
+          if ($LASTEXITCODE -ne 0) { throw "cargo build failed ($LASTEXITCODE)" }
+          New-Item -ItemType Directory artifacts/store/win-x64 -Force | Out-Null
+          Copy-Item target/release/pdfsqueeze.exe, LICENSE, THIRD-PARTY-NOTICES.txt artifacts/store/win-x64
+
+      - name: Build MSIX package
+        id: pack
+        shell: pwsh
+        env:
+          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+          STORE_DISPLAY_NAME: ${{ vars.STORE_DISPLAY_NAME }}
+          STORE_ARCH: ${{ vars.STORE_ARCH || 'x64' }}
+          MSIX_VERSION: ${{ steps.version.outputs.msix }}
+        run: |
+          ./store/Build-StorePackage.ps1 `
+            -BuildOutput 'artifacts/store/win-x64' `
+            -Version $env:MSIX_VERSION `
+            -IdentityName $env:STORE_IDENTITY_NAME `
+            -Publisher $env:STORE_PUBLISHER `
+            -PublisherDisplayName $env:STORE_PUBLISHER_DISPLAY_NAME `
+            -DisplayName $env:STORE_DISPLAY_NAME `
+            -Arch ($env:STORE_ARCH -split ',') `
+            -OutFile "store-out/PDFSqueeze-$($env:MSIX_VERSION)"
+
+      - name: Keep the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDFSqueeze-msix-${{ steps.version.outputs.msix }}
+          path: store-out/*.msix*
+
+      - name: Setup Microsoft Store Developer CLI
+        if: vars.STORE_PRODUCT_ID != ''
+        uses: microsoft/microsoft-store-apppublisher@v1.1
+
+      - name: Sign in to Partner Center
+        if: vars.STORE_PRODUCT_ID != ''
+        shell: pwsh
+        env:
+          TENANT_ID: ${{ secrets.AZURE_AD_TENANT_ID }}
+          SELLER_ID: ${{ secrets.SELLER_ID }}
+          CLIENT_ID: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+        run: |
+          msstore reconfigure --tenantId $env:TENANT_ID --sellerId $env:SELLER_ID --clientId $env:CLIENT_ID --clientSecret $env:CLIENT_SECRET
+          if ($LASTEXITCODE -ne 0) { throw "msstore reconfigure failed ($LASTEXITCODE)" }
+
+      - name: Submit to the Microsoft Store
+        if: vars.STORE_PRODUCT_ID != ''
+        shell: pwsh
+        env:
+          PRODUCT_ID: ${{ vars.STORE_PRODUCT_ID }}
+          MSIX: ${{ steps.pack.outputs.msix }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          $publishArgs = @($env:MSIX, '--appId', $env:PRODUCT_ID, '--verbose')
+          if ($env:COMMIT -ne 'true') {
+            $publishArgs += '--noCommit'
+            Write-Host 'Leaving the submission as a draft in Partner Center.'
+          }
+          msstore publish @publishArgs
+          if ($LASTEXITCODE -ne 0) { throw "msstore publish failed ($LASTEXITCODE)" }

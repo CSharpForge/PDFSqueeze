@@ -1,0 +1,251 @@
+import { Button, ListView, Palette, ProgressIndicator } from "std-widgets.slint";
+
+export enum State { waiting, working, done, unchanged, failed }
+
+export struct Row {
+    name: string,
+    folder: string,
+    size: string,
+    // The new size, or why there isn't one.
+    result: string,
+    saved: string,
+    state: State,
+    // From 0 to 1 while working.
+    progress: float,
+}
+
+global Colors {
+    out property <color> good: Palette.color-scheme == ColorScheme.dark ? #6ccb8b : #0f7b3f;
+    out property <color> bad: Palette.color-scheme == ColorScheme.dark ? #ff9a92 : #b3261e;
+    out property <color> line: Palette.foreground.with-alpha(0.15);
+}
+
+component LevelCard inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    callback choose();
+    callback move(/* by */ int);
+
+    public function take-focus() { keys.focus(); }
+
+    height: 64px;
+    // Without a width of their own, the three share the space equally.
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    border-radius: 6px;
+    border-width: keys.has-focus || root.chosen ? 2px : 1px;
+    border-color: root.chosen ? Palette.accent-background : keys.has-focus ? Palette.foreground : Colors.line;
+    background: touch.has-hover && root.enabled ? Palette.control-background : Palette.alternate-background;
+    opacity: root.enabled ? 1 : 0.5;
+
+    accessible-role: radio-button;
+    accessible-label: root.title;
+    accessible-description: root.detail;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.choose(); } }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.choose(); keys.focus(); }
+    }
+    keys := FocusScope {
+        // Tab goes to the chosen level only, and the arrows move between them.
+        enabled: root.enabled;
+        focus-on-tab-navigation: root.chosen;
+        key-pressed(event) => {
+            if (event.text == Key.RightArrow || event.text == Key.DownArrow) { root.move(1); return accept; }
+            if (event.text == Key.LeftArrow || event.text == Key.UpArrow) { root.move(-1); return accept; }
+            reject
+        }
+    }
+    VerticalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        alignment: center;
+        spacing: 3px;
+        Text { text: root.title; font-weight: 600; }
+        Text { text: root.detail; font-size: 12px; opacity: 0.7; overflow: elide; }
+    }
+}
+
+export component MainWindow inherits Window {
+    in property <[Row]> rows;
+    in-out property <int> level: 1;
+    in property <bool> running;
+    in property <bool> cancelling;
+    in property <float> progress;
+    in property <string> status;
+    in property <string> action: "Shrink";
+    // A file is being held over the window.
+    in property <bool> drop-hover;
+
+    callback start();
+    callback cancel();
+    callback clear();
+
+    title: "CSharpForge PDF Compressor";
+    icon: @image-url("../store/icon.svg");
+    preferred-width: 760px;
+    preferred-height: 560px;
+    min-width: 560px;
+    min-height: 420px;
+    background: Palette.background;
+
+    function choose-level(index: int) {
+        root.level = clamp(index, 0, 2);
+        if (root.level == 0) { best.take-focus(); }
+        if (root.level == 1) { balanced.take-focus(); }
+        if (root.level == 2) { smallest.take-focus(); }
+    }
+
+    FocusScope {
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape && root.running) { root.cancel(); return accept; }
+            reject
+        }
+
+        VerticalLayout {
+            padding: 16px;
+            spacing: 14px;
+
+            Rectangle {
+                vertical-stretch: 1;
+                border-radius: 8px;
+                border-width: root.drop-hover ? 2px : 1px;
+                border-color: root.drop-hover ? Palette.accent-background : Colors.line;
+                background: root.drop-hover ? Palette.accent-background.with-alpha(0.12) : Palette.alternate-background;
+                clip: true;
+
+                if root.rows.length == 0: VerticalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    Text {
+                        text: root.drop-hover ? "Let go to add" : "Drop PDFs or folders here";
+                        font-size: 20px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: "Your originals never change, and nothing leaves this PC.";
+                        opacity: 0.7;
+                        horizontal-alignment: center;
+                    }
+                }
+
+                if root.rows.length > 0: ListView {
+                    x: 2px;
+                    y: 2px;
+                    width: parent.width - 4px;
+                    height: parent.height - 4px;
+                    for row in root.rows: Rectangle {
+                        height: 58px;
+                        accessible-role: list-item;
+                        accessible-label: row.name + ", " + row.size + ", " + row.result + " " + row.saved;
+
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 18px;
+                            spacing: 16px;
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 3px;
+                                horizontal-stretch: 1;
+                                Text { text: row.name; overflow: elide; font-weight: 500; }
+                                Text {
+                                    text: row.state == State.unchanged || row.state == State.failed ? row.result : row.folder;
+                                    color: row.state == State.failed ? Colors.bad : Palette.foreground;
+                                    opacity: row.state == State.failed ? 1 : 0.65;
+                                    font-size: 12px;
+                                    overflow: elide;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 3px;
+                                width: 170px;
+                                if row.state == State.working: ProgressIndicator { progress: row.progress; }
+                                if row.state != State.working: Text {
+                                    text: row.state == State.done ? row.size + " → " + row.result : row.size;
+                                    horizontal-alignment: right;
+                                }
+                                if row.state == State.done: Text {
+                                    text: row.saved;
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    color: Colors.good;
+                                    horizontal-alignment: right;
+                                }
+                            }
+                        }
+                        Rectangle { y: parent.height - 1px; height: 1px; background: Colors.line; }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                best := LevelCard {
+                    title: "Best quality";
+                    detail: "For printing";
+                    chosen: root.level == 0;
+                    enabled: !root.running;
+                    choose => { root.level = 0; }
+                    move(by) => { root.choose-level(0 + by); }
+                }
+                balanced := LevelCard {
+                    title: "Balanced";
+                    detail: "For screens and email";
+                    chosen: root.level == 1;
+                    enabled: !root.running;
+                    choose => { root.level = 1; }
+                    move(by) => { root.choose-level(1 + by); }
+                }
+                smallest := LevelCard {
+                    title: "Smallest";
+                    detail: "Pictures lose detail";
+                    chosen: root.level == 2;
+                    enabled: !root.running;
+                    choose => { root.level = 2; }
+                    move(by) => { root.choose-level(2 + by); }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    horizontal-stretch: 1;
+                    Text {
+                        text: root.status;
+                        overflow: elide;
+                        accessible-role: text;
+                        accessible-label: self.text;
+                    }
+                    if root.running: ProgressIndicator { progress: root.progress; }
+                }
+                Button {
+                    text: "Clear list";
+                    enabled: !root.running && root.rows.length > 0;
+                    clicked => { root.clear(); }
+                }
+                if root.running: Button {
+                    text: root.cancelling ? "Stopping…" : "Cancel";
+                    enabled: !root.cancelling;
+                    clicked => { root.cancel(); }
+                }
+                if !root.running: Button {
+                    text: root.action;
+                    primary: true;
+                    enabled: root.rows.length > 0;
+                    clicked => { root.start(); }
+                }
+            }
+        }
+    }
+}

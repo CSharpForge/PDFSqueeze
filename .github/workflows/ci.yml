@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup component add clippy
+      - run: cargo test --locked
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo build --release --locked
+      - name: Try the Store package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory artifacts/store/win-x64 -Force | Out-Null
+          Copy-Item target/release/pdfsqueeze.exe, LICENSE, THIRD-PARTY-NOTICES.txt artifacts/store/win-x64
+          ./store/Build-StorePackage.ps1 -BuildOutput artifacts/store/win-x64 -Version 1.0.0.0 `
+            -IdentityName Test.PDFSqueeze -Publisher 'CN=Test' -PublisherDisplayName Test -DisplayName 'CSharpForge PDF Compressor'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PDFSqueeze-win-x64
+          path: target/release/pdfsqueeze.exe
+
+  # Uses the real window on Windows. The pictures are the Store screenshots.
+  window:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable
+      - run: cargo build --locked --example window
+      - name: Use the window
+        shell: pwsh
+        env:
+          SLINT_SCALE_FACTOR: '1.875'
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          target/debug/examples/window.exe C:/Users/Public/Documents/PDFs pictures
+          if ($LASTEXITCODE -ne 0) { throw "the window test failed ($LASTEXITCODE)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window-pictures
+          path: pictures

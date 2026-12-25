@@ -1,11 +1,11 @@
-# Store listing draft: CSharpForge PDFSqueeze
+# Store listing draft: CSharpForge PDF Shrinker
 
 Draft for Partner Center, English (United States). Nothing here has been submitted. Each box is one field, ready to paste.
 
 ## Product name
 
 ```text
-CSharpForge PDFSqueeze
+CSharpForge PDF Shrinker
 ```
 
 Suggested category: Utilities & tools
@@ -99,7 +99,7 @@ In `store/screenshots`, taken from the real app on Windows by the CI workflow. C
 1. `1-finished.png`: Every file shows its size before and after
 2. `2-files.png`: Drop in PDFs or folders and choose a level
 3. `3-working.png`: Follow the progress, and cancel at any time
-4. `4-light.png`: Follows your light or dark Windows theme
+4. `4-dark.png`: Follows your light or dark Windows theme
 
 1:1 app tile icon (300 x 300): `store/app-tile-300.png`
 
@@ -115,7 +115,7 @@ In `store/screenshots`, taken from the real app on Windows by the CI workflow. C
 ## First submission, step by step
 
 1. Merge the pull request, download the release and try it on a Windows PC.
-2. In [Partner Center](https://aka.ms/submitwindowsapp), choose **New product** > **MSIX or PWA app** and reserve the name.
+2. In [Partner Center](https://aka.ms/submitwindowsapp), choose **New product** > **MSIX or PWA app** and reserve **CSharpForge PDF Shrinker**.
    An unused reservation ends after three months.
 3. Copy the values under **Product identity** to the `STORE_*` repository variables (see the README).
 4. Run the **Publish to Microsoft Store** workflow with the released version, and download the package it keeps.

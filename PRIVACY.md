@@ -1,8 +1,8 @@
-# Privacy policy: CSharpForge PDFSqueeze
+# Privacy policy: CSharpForge PDF Shrinker
 
 Last updated: 25 December 2026
 
-CSharpForge PDFSqueeze does not send any information anywhere. It has no accounts, ads, analytics or
+CSharpForge PDF Shrinker does not send any information anywhere. It has no accounts, ads, analytics or
 tracking, and it does not connect to the internet.
 
 The app reads the PDFs you give it and saves a smaller copy of each one next to the original, on your PC. It

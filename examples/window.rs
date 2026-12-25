@@ -129,11 +129,11 @@ fn use_window(app: &Rc<App>, step: usize, since: Instant, input: &Path, pictures
         8 => return since.elapsed() > Duration::from_millis(500),
         9 => {
             save("6-finished.png");
-            send(app, WindowEvent::ThemeChanged(Theme::Light));
+            send(app, WindowEvent::ThemeChanged(Theme::Dark));
         }
         10 => return since.elapsed() > Duration::from_millis(500),
         11 => {
-            save("7-light.png");
+            save("7-dark.png");
             window.invoke_clear();
             assert_eq!(window.get_rows().row_count(), 0);
             slint::quit_event_loop().unwrap();

@@ -1,4 +1,4 @@
-# PDFSqueeze
+# PDF Shrinker
 
 Makes PDFs smaller on your own PC. No account and no internet connection: your files never leave the computer.
 

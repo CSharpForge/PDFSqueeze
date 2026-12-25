@@ -24,7 +24,7 @@ jobs:
           New-Item -ItemType Directory artifacts/store/win-x64 -Force | Out-Null
           Copy-Item target/release/pdfsqueeze.exe, LICENSE, THIRD-PARTY-NOTICES.txt artifacts/store/win-x64
           ./store/Build-StorePackage.ps1 -BuildOutput artifacts/store/win-x64 -Version 1.0.0.0 `
-            -IdentityName Test.PDFSqueeze -Publisher 'CN=Test' -PublisherDisplayName Test -DisplayName PDFSqueeze
+            -IdentityName Test.PDFSqueeze -Publisher 'CN=Test' -PublisherDisplayName Test -DisplayName 'CSharpForge PDF Shrinker'
       - uses: actions/upload-artifact@v4
         with:
           name: PDFSqueeze-win-x64

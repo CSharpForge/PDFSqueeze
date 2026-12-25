@@ -1,0 +1,50 @@
+[package]
+name = "pdfsqueeze"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Offline PDF shrinker for Windows"
+license = "MIT"
+repository = "https://github.com/CSharpForge/PDFSqueeze"
+publish = false
+default-run = "pdfsqueeze"
+
+[dependencies]
+anyhow = "1"
+flate2 = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+jpeg-encoder = "0.7"
+lopdf = "0.48"
+rayon = "1"
+# File drops come through Slint's winit access, which may change in the next minor version.
+slint = { version = "~1.19", features = ["unstable-winit-030"] }
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[build-dependencies]
+slint-build = "~1.19"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+# Image work is far too slow unoptimised, even in tests.
+[profile.dev.package.flate2]
+opt-level = 3
+
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.jpeg-encoder]
+opt-level = 3
+
+[profile.dev.package.lopdf]
+opt-level = 3
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+
+[profile.dev.package.zune-jpeg]
+opt-level = 3
